@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Debug - Cookie & Request Headers</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Debug: Cookie & Request Headers</h1>
+      <p>Trang này giúp bạn thấy rõ cookie của Alice được gửi như thế nào trong request.</p>
+    </header>
+
+    <main class="grid narrow">
+      <section class="card">
+        <h2>Cookie hiện tại trong trình duyệt</h2>
+        <p>Mở DevTools (F12) → Application → Cookies → localhost:3000 để xem cookie.</p>
+        <div id="cookie-display" class="code" style="margin-top: 1rem; min-height: 100px;">
+          <p>Đang kiểm tra cookie...</p>
+        </div>
+        <button id="check-cookie-btn" style="margin-top: 1rem;">Kiểm tra cookie</button>
+      </section>
+
+      <section class="card">
+        <h2>Request Headers khi gửi đến server</h2>
+        <p>Khi bạn gửi request, trình duyệt tự động gửi cookie trong header.</p>
+        <div id="request-info" class="code" style="margin-top: 1rem; min-height: 200px;">
+          <p>Chưa gửi request. Nhấn nút bên dưới.</p>
+        </div>
+        <button id="send-request-btn" style="margin-top: 1rem;">Gửi request (cần đăng nhập)</button>
+      </section>
+
+      <section class="card">
+        <h2>Giải thích CSRF</h2>
+        <div class="highlight" style="padding: 1rem; background: #fef3c7; border-left: 4px solid #f59e0b;">
+          <p style="margin: 0; font-size: 0.9rem;">
+            <strong>Điểm quan trọng:</strong><br/><br/>
+            <strong>1. Cookie được lưu trong trình duyệt của Alice:</strong><br/>
+            • Khi Alice đăng nhập, server set cookie: <code>session=alice-session</code><br/>
+            • Cookie này được lưu trong trình duyệt của Alice<br/>
+            • Bob KHÔNG thể lấy được cookie này<br/><br/>
+
+            <strong>2. Trình duyệt tự động gửi cookie:</strong><br/>
+            • Khi Alice click link từ Bob → Trình duyệt tự động gửi cookie kèm request<br/>
+            • Bob không cần biết giá trị cookie<br/>
+            • Bob chỉ cần tạo form/request tới endpoint của ngân hàng<br/><br/>
+
+            <strong>3. Backend nhận cookie hợp lệ:</strong><br/>
+            • Backend thấy cookie <code>session=alice-session</code> → Tưởng đây là Alice<br/>
+            • Thực thi hành động (chuyển tiền) mà không biết đây là request từ Bob<br/><br/>
+
+            <strong>4. Bob lợi dụng, không đánh cắp:</strong><br/>
+            • Bob KHÔNG lấy được cookie<br/>
+            • Bob chỉ lợi dụng cookie Alice đã có sẵn<br/>
+            • Đây chính là CSRF (Cross-Site Request Forgery)
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer>© 2025 Debug Tool</footer>
+
+    <script>
+      const cookieDisplay = document.getElementById('cookie-display');
+      const requestInfo = document.getElementById('request-info');
+      const checkCookieBtn = document.getElementById('check-cookie-btn');
+      const sendRequestBtn = document.getElementById('send-request-btn');
+
+      checkCookieBtn?.addEventListener('click', () => {
+        const cookies = document.cookie;
+        if (!cookies) {
+          cookieDisplay.innerHTML = '<p style="color: #dc2626;">Không có cookie nào. Bạn cần đăng nhập trước.</p>';
+        } else {
+          const cookieList = cookies.split(';').map(c => c.trim());
+          cookieDisplay.innerHTML = `
+            <p><strong>Cookie hiện tại:</strong></p>
+            <ul style="margin: 0.5rem 0; padding-left: 1.5rem;">
+              ${cookieList.map(c => `<li><code>${c}</code></li>`).join('')}
+            </ul>
+            <p style="margin-top: 1rem; color: #16a34a;">
+              Cookie này được trình duyệt tự động gửi kèm mọi request tới localhost:3000
+            </p>
+          `;
+        }
+      });
+
+      sendRequestBtn?.addEventListener('click', async () => {
+        requestInfo.textContent = 'Đang gửi request...';
+        try {
+          const res = await fetch('/api/debug/request');
+          if (!res.ok) {
+            if (res.status === 401) {
+              requestInfo.innerHTML = '<p style="color: #dc2626;">Chưa đăng nhập. Vui lòng đăng nhập trước.</p>';
+              return;
+            }
+            throw new Error('Request failed');
+          }
+          const data = await res.json();
+          requestInfo.innerHTML = `
+            <p><strong>Cookies trong request:</strong></p>
+            <pre style="background: #1f2937; padding: 1rem; border-radius: 8px; overflow-x: auto;">${JSON.stringify(data.cookies, null, 2)}</pre>
+            
+            <p style="margin-top: 1rem;"><strong>Request Headers:</strong></p>
+            <pre style="background: #1f2937; padding: 1rem; border-radius: 8px; overflow-x: auto;">${JSON.stringify(data.headers, null, 2)}</pre>
+            
+            <p style="margin-top: 1rem; color: #16a34a;">
+              Cookie <code>session=alice-session</code> được trình duyệt tự động gửi trong header!
+            </p>
+            <p style="margin-top: 0.5rem; color: #2563eb;">
+              Khi Bob tạo form submit tới /api/transfer, cookie này cũng được gửi tự động → CSRF xảy ra!
+            </p>
+          `;
+        } catch (err) {
+          requestInfo.innerHTML = `<p style="color: #dc2626;">Lỗi: ${err.message}</p>`;
+        }
+      });
+
+      // Tự động check cookie khi load
+      checkCookieBtn?.click();
+    </script>
+  </body>
+</html>
+

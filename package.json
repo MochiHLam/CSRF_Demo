@@ -1,0 +1,27 @@
+{
+  "name": "demo-csrf-attack",
+  "version": "1.0.0",
+  "description": "Demo trực quan về tấn công Cross-Site Request Forgery (CSRF) trên ứng dụng ngân hàng giả lập",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "keywords": [
+    "csrf",
+    "security",
+    "web-security",
+    "demo",
+    "attack",
+    "vulnerability"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "cookie-parser": "^1.4.6",
+    "express": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}
+

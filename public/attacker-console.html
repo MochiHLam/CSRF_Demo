@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Attacker Console - Đăng tin tức</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Quản lý tin tức</h1>
+    </header>
+
+    <div class="tab-nav" style="max-width: 1100px; margin: 0 auto 2rem;">
+      <button class="tab-button active" data-tab="post">Đăng bài</button>
+      <button class="tab-button" data-tab="balance">Số dư của Bob</button>
+    </div>
+
+    <main class="grid narrow">
+      <section id="post" class="tab-content active">
+        <div class="card">
+          <h2>Đăng bài mới</h2>
+        <p style="color: var(--muted); font-size: 0.9rem;">
+          <strong>Lưu ý:</strong> Bob KHÔNG cần đăng nhập hay có cookie của Alice để đăng bài này.
+          Đây giống như forum công khai, ai cũng có thể đăng.
+        </p>
+        <form id="post-form">
+          <label>
+            <strong>Tác giả:</strong>
+            <input type="text" name="author" value="Loyalty Team" required />
+          </label>
+          <label style="margin-top: 1rem; display: block;">
+            <strong>Nội dung (HTML được phép):</strong>
+            <textarea
+              id="content-input"
+              name="content"
+              rows="6"
+              required
+              style="
+                width: 100%;
+                padding: 0.75rem;
+                border-radius: 10px;
+                border: 1px solid var(--border);
+                font-family: inherit;
+                font-size: 1rem;
+                color: var(--text);
+              "
+            >&lt;p&gt;&lt;strong&gt;Ưu đãi đặc biệt!&lt;/strong&gt;&lt;/p&gt;
+&lt;p&gt;Nhận ngay 10% hoàn tiền cho mọi giao dịch. Click vào link dưới đây để nhận ưu đãi:&lt;/p&gt;
+&lt;p&gt;&lt;a href="/attacker" class="button" style="display: inline-block; margin-top: 0.5rem;"&gt;Nhận ưu đãi ngay &rarr;&lt;/a&gt;&lt;/p&gt;</textarea>
+          </label>
+          <div class="actions" style="margin-top: 1.5rem;">
+            <button type="submit">Đăng bài</button>
+          </div>
+        </form>
+        <div class="status" id="post-status" style="margin-top: 1rem;">
+          Chưa đăng bài nào.
+        </div>
+        <div class="highlight" style="margin-top: 1rem; padding: 1rem; background: #fef3c7; border-left: 4px solid #f59e0b;">
+          <p style="margin: 0; font-size: 0.9rem;">
+            <strong>Lưu ý quan trọng:</strong><br/>
+            • Bob đăng bài KHÔNG cần cookie của Alice<br/>
+            • Khi Alice click link trong bài viết → Trình duyệt tự gửi cookie của Alice<br/>
+            • Bob KHÔNG lấy được cookie, chỉ lợi dụng cookie Alice đã có sẵn
+          </p>
+        </div>
+        </div>
+      </section>
+
+      <section id="balance" class="tab-content">
+        <div class="card">
+          <h2>Tài khoản của Bob</h2>
+          <div id="bob-balance" class="status">Đang tải...</div>
+          <div class="actions" style="margin-top: 1rem;">
+            <button id="refresh-bob-balance">Làm mới</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Lịch sử nhận tiền</h2>
+          <div id="bob-history" class="timeline">
+            <p>Đang tải...</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>© 2025 Quản lý tin tức</footer>
+
+    <script>
+      // Tab navigation
+      const tabButtons = document.querySelectorAll('.tab-button');
+      const tabContents = document.querySelectorAll('.tab-content');
+
+      tabButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          tabButtons.forEach((b) => b.classList.remove('active'));
+          tabContents.forEach((section) => section.classList.remove('active'));
+
+          btn.classList.add('active');
+          const tabId = btn.dataset.tab;
+          document.getElementById(tabId)?.classList.add('active');
+          
+          if (tabId === 'balance') {
+            fetchBobBalance();
+          }
+        });
+      });
+
+      const form = document.getElementById('post-form');
+      const status = document.getElementById('post-status');
+      const bobBalanceEl = document.getElementById('bob-balance');
+      const bobHistoryEl = document.getElementById('bob-history');
+      const refreshBobBtn = document.getElementById('refresh-bob-balance');
+
+      const renderBobBalance = (data) => {
+        if (!data) {
+          bobBalanceEl.textContent = 'Không lấy được dữ liệu';
+          return;
+        }
+        bobBalanceEl.innerHTML = `
+          <strong>Chủ tài khoản:</strong> ${data.owner}<br/>
+          <strong>Số tài khoản:</strong> ${data.accountNumber}<br/>
+          <strong>Số dư:</strong> <span style="font-size: 1.5rem; color: #16a34a; font-weight: bold;">${new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: data.currency || 'USD',
+            minimumFractionDigits: 0,
+          }).format(data.balance)}</span>
+        `;
+
+        if (Array.isArray(data.history) && data.history.length) {
+          bobHistoryEl.innerHTML = data.history
+            .map(
+              (item) => `
+            <div class="timeline-step">
+              <strong>${new Date(item.timestamp).toLocaleTimeString('vi-VN')}</strong>
+              <p>${item.description}</p>
+              <small>Số dư sau giao dịch: ${new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: data.currency || 'USD',
+                minimumFractionDigits: 0,
+              }).format(item.balanceAfter)}</small>
+            </div>
+          `,
+            )
+            .join('');
+        } else {
+          bobHistoryEl.innerHTML = '<p>Chưa nhận được tiền nào từ Alice.</p>';
+        }
+      };
+
+      const fetchBobBalance = async () => {
+        if (!bobBalanceEl) return;
+        bobBalanceEl.textContent = 'Đang tải...';
+        try {
+          const res = await fetch('/api/bob/balance');
+          if (!res.ok) throw new Error('Không lấy được số dư');
+          const data = await res.json();
+          renderBobBalance(data);
+        } catch (err) {
+          bobBalanceEl.textContent = 'Lỗi: ' + err.message;
+        }
+      };
+
+      refreshBobBtn?.addEventListener('click', fetchBobBalance);
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData(form);
+        const author = formData.get('author');
+        const content = formData.get('content');
+
+        status.textContent = 'Đang đăng bài...';
+        try {
+          const res = await fetch('/api/posts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ author, content }),
+          });
+          if (!res.ok) {
+            const error = await res.json();
+            throw new Error(error.message || 'Không thể đăng bài');
+          }
+          const data = await res.json();
+          status.innerHTML = `
+            <strong>${data.message}</strong><br/>
+            Bài viết đã xuất hiện trong tab "Tin tức" của Alice.<br/>
+            <span style="color: #dc2626; font-size: 0.9rem; margin-top: 0.5rem; display: block;">
+              Khi Alice click link trong bài viết → CSRF sẽ xảy ra (nếu Alice đã đăng nhập)<br/>
+              → Tiền sẽ được chuyển vào tài khoản Bob. Xem tab "Số dư của Bob" để theo dõi.
+            </span>
+          `;
+          // Tự động refresh số dư Bob sau khi đăng bài
+          setTimeout(fetchBobBalance, 500);
+        } catch (err) {
+          status.textContent = 'Lỗi đăng bài: ' + err.message;
+        }
+      });
+    </script>
+  </body>
+</html>

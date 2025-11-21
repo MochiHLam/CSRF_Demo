@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Ngân hàng Alice | Dashboard</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header>
+      <div style="display: flex; justify-content: space-between; align-items: center; max-width: 1100px; margin: 0 auto 2rem;">
+        <h1>Ngân hàng số Alice</h1>
+        <button id="logout-btn" class="secondary" style="margin-left: auto;">Đăng xuất</button>
+      </div>
+    </header>
+
+    <div class="tab-nav" style="max-width: 1100px;">
+      <button class="tab-button active" data-tab="account">Tài khoản</button>
+      <button class="tab-button" data-tab="transfer">Chuyển tiền</button>
+      <button class="tab-button" data-tab="news">Tin tức</button>
+    </div>
+
+    <section id="account" class="tab-content active">
+      <div class="grid">
+        <section class="card">
+          <h2>Tổng quan</h2>
+          <div id="account-summary" class="status">Đang tải dữ liệu...</div>
+          <div class="actions">
+            <button id="refresh-profile">Làm mới</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Thông tin thẻ</h2>
+          <p>Số thẻ: <strong id="card-number">**** **** **** 4242</strong></p>
+          <p>Loại: Visa Platinum</p>
+          <p>Trạng thái: <span style="color: #16a34a;">Đang hoạt động</span></p>
+          <p>Hạn mức chi tiêu/ngày: 5.000 USD</p>
+        </section>
+
+        <section class="card">
+          <h2>Lịch sử giao dịch</h2>
+          <div id="history-list" class="timeline">
+            <p>Chưa có giao dịch.</p>
+          </div>
+        </section>
+
+      </div>
+    </section>
+
+    <section id="transfer" class="tab-content">
+      <div class="grid narrow">
+        <section class="card">
+          <h2>Chuyển tiền</h2>
+          <form id="transfer-form">
+            <label>
+              <strong>Số tiền (USD):</strong>
+              <input type="number" name="amount" value="500" min="1" required />
+            </label>
+            <label style="margin-top: 1rem; display: block;">
+              <strong>Đến tài khoản:</strong>
+              <input type="text" name="target" value="ACC-SAVINGS-ALICE" required />
+            </label>
+            <label style="margin-top: 1rem; display: block;">
+              <strong>Ghi chú:</strong>
+              <input type="text" name="note" value="Chuyển tiền hợp lệ" />
+            </label>
+            <div class="actions" style="margin-top: 1.5rem;">
+              <button type="submit">Xác nhận chuyển tiền</button>
+            </div>
+          </form>
+          <div class="status" id="transfer-status" style="margin-top: 1rem;">
+            Chưa có giao dịch nào.
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="news" class="tab-content">
+      <div class="grid">
+        <section class="card" style="grid-column: 1 / -1;">
+          <h2>Tin tức & Thông báo</h2>
+          <div id="news-feed" class="feed">
+            <p>Đang tải tin tức...</p>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <footer style="margin-top: 3rem;">© 2025 Ngân hàng số Alice</footer>
+
+    <script>
+      const tabButtons = document.querySelectorAll('.tab-button');
+      const tabContents = document.querySelectorAll('.tab-content');
+
+      tabButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          tabButtons.forEach((b) => b.classList.remove('active'));
+          tabContents.forEach((section) => section.classList.remove('active'));
+
+          btn.classList.add('active');
+          document.getElementById(btn.dataset.tab)?.classList.add('active');
+        });
+      });
+
+      const summary = document.getElementById('account-summary');
+      const historyList = document.getElementById('history-list');
+      const cardNumberEl = document.getElementById('card-number');
+      const transferStatus = document.getElementById('transfer-status');
+      const transferForm = document.getElementById('transfer-form');
+      const newsFeed = document.getElementById('news-feed');
+      const refreshNewsBtn = document.getElementById('refresh-news');
+
+      const renderProfile = (data) => {
+        if (!data || !data.owner) {
+          summary.textContent = 'Chưa đăng nhập hoặc session đã hết hạn.';
+          return;
+        }
+        summary.innerHTML = `
+          <strong>Chủ tài khoản:</strong> ${data.owner}<br />
+          <strong>Số tài khoản:</strong> ${data.accountNumber}<br />
+          <strong>Số dư:</strong> ${new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: data.currency || 'USD',
+            minimumFractionDigits: 0,
+          }).format(data.balance)}<br />
+          <strong>Hoạt động gần nhất:</strong> ${data.lastAction}<br />
+          <strong>Cập nhật:</strong> ${
+            data.lastUpdated ? new Date(data.lastUpdated).toLocaleString('vi-VN') : 'Chưa có'
+          }
+        `;
+        if (cardNumberEl && data.cardMasked) {
+          cardNumberEl.textContent = data.cardMasked;
+        }
+
+        if (Array.isArray(data.history) && data.history.length) {
+          historyList.innerHTML = data.history
+            .map(
+              (item) => `
+            <div class="timeline-step">
+              <strong>${new Date(item.timestamp).toLocaleTimeString('vi-VN')}</strong>
+              <p>${item.description}</p>
+              <small>Số dư sau giao dịch: ${new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: data.currency || 'USD',
+                minimumFractionDigits: 0,
+              }).format(item.balanceAfter)}</small>
+            </div>
+          `,
+            )
+            .join('');
+        } else {
+          historyList.innerHTML = '<p>Chưa có giao dịch nào.</p>';
+        }
+      };
+
+      const fetchProfile = async () => {
+        summary.textContent = 'Đang lấy dữ liệu...';
+        try {
+          const res = await fetch('/api/profile');
+          if (!res.ok) throw new Error('Không lấy được profile');
+          const data = await res.json();
+          renderProfile(data);
+        } catch (err) {
+          summary.textContent = err.message;
+        }
+      };
+
+
+      document.getElementById('refresh-profile')?.addEventListener('click', fetchProfile);
+
+      document.getElementById('logout-btn')?.addEventListener('click', async () => {
+        await fetch('/api/logout', { method: 'POST' });
+        window.location.href = '/';
+      });
+
+      transferForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData(transferForm);
+        const amount = Number(formData.get('amount'));
+        const target = formData.get('target');
+        const note = formData.get('note') || 'Chuyển tiền hợp lệ';
+
+        transferStatus.textContent = 'Đang xử lý giao dịch...';
+        try {
+          const res = await fetch('/api/transfer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ amount, target, note }),
+          });
+          const data = await res.json();
+          transferStatus.textContent = data.message;
+          renderProfile(data.state);
+        } catch (err) {
+          transferStatus.textContent = 'Lỗi giao dịch: ' + err.message;
+        }
+      });
+
+      const renderNews = (posts = []) => {
+        if (!newsFeed) return;
+        if (!posts.length) {
+          newsFeed.innerHTML = '<p>Chưa có tin tức nào.</p>';
+          return;
+        }
+        newsFeed.innerHTML = posts
+          .map(
+            (post) => `
+          <article class="post">
+            <header class="post-header">
+              <strong>${post.author}</strong>
+              <span>${new Date(post.createdAt).toLocaleString('vi-VN')}</span>
+            </header>
+            <div class="post-body">${post.content}</div>
+          </article>
+        `,
+          )
+          .join('');
+      };
+
+      const fetchNews = async () => {
+        if (!newsFeed) return;
+        newsFeed.innerHTML = '<p>Đang tải tin tức...</p>';
+        try {
+          const res = await fetch('/api/posts');
+          if (!res.ok) throw new Error('Không thể tải tin tức');
+          const posts = await res.json();
+          renderNews(posts);
+        } catch (err) {
+          newsFeed.innerHTML = '<p>' + err.message + '</p>';
+        }
+      };
+
+      refreshNewsBtn?.addEventListener('click', fetchNews);
+
+      fetchProfile();
+      
+      // Tự động load tin tức khi mở tab news
+      const newsTab = document.querySelector('[data-tab="news"]');
+      if (newsTab) {
+        newsTab.addEventListener('click', () => {
+          setTimeout(fetchNews, 100);
+        });
+      }
+    </script>
+  </body>
+</html>
+

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Ngân hàng Alice | Đăng nhập</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header style="text-align: center; margin-bottom: 2rem;">
+      <h1>Ngân hàng số Alice</h1>
+    </header>
+
+    <main class="grid narrow">
+      <section class="card">
+        <h2>Đăng nhập</h2>
+        <form id="login-form">
+          <label for="username">Tài khoản</label>
+          <input
+            type="text"
+            id="username"
+            name="username"
+            required
+            value="alice.nguyen"
+          />
+          <label for="password" style="margin-top: 1rem; display: block;">Mật khẩu</label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            required
+            value="••••••••"
+          />
+          <button type="submit" style="margin-top: 1.5rem; width: 100%;">Đăng nhập</button>
+        </form>
+        <div class="status" id="login-state" style="margin-top: 1rem; display: none;"></div>
+      </section>
+    </main>
+
+    <script>
+      const form = document.getElementById('login-form');
+      const state = document.getElementById('login-state');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        state.style.display = 'block';
+        state.textContent = 'Đang đăng nhập...';
+        try {
+          const res = await fetch('/api/login', { method: 'POST' });
+          if (!res.ok) throw new Error('Đăng nhập thất bại');
+          window.location.href = '/dashboard';
+        } catch (err) {
+          state.textContent = 'Lỗi: ' + err.message;
+        }
+      });
+    </script>
+  </body>
+</html>
+

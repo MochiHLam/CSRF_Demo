@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <title>CSRF Demo Dashboard</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header>
+      <div class="pill">CSRF Vulnerability</div>
+      <h1>CSRF Demo – Control Center</h1>
+      <p>
+        Chia rõ hai góc nhìn Victim và Attacker để bạn có thể chuyển tab, giải thích flow
+        và trình diễn live ngay trên một giao diện.
+      </p>
+    </header>
+
+    <nav class="tab-nav">
+      <button class="tab-button active" data-tab="overview">Tổng quan</button>
+      <button class="tab-button" data-tab="victim-tab">Victim Tab</button>
+      <button class="tab-button" data-tab="attacker-tab">Attacker Tab</button>
+    </nav>
+
+    <section id="overview" class="tab-content active">
+      <div class="overview-grid">
+        <section class="card">
+          <h2>Tóm tắt</h2>
+          <p>
+            CSRF lợi dụng việc trình duyệt tự gắn cookie hợp lệ. Kẻ xấu “mượn quyền” của
+            người dùng để gửi request thay họ.
+          </p>
+          <div class="timeline">
+            <div class="timeline-step">
+              <strong>01</strong> Alice đăng nhập vào app hợp lệ.
+            </div>
+            <div class="timeline-step">
+              <strong>02</strong> Alice mở link/email có payload ẩn.
+            </div>
+            <div class="timeline-step">
+              <strong>03</strong> Backend nhận request kèm cookie → tưởng Alice tự gửi.
+            </div>
+          </div>
+        </section>
+        <section class="card">
+          <h2>Điều kiện kích hoạt</h2>
+          <ul class="steps">
+            <li>Session dựa trên cookie vẫn còn hiệu lực.</li>
+            <li>Endpoint không kiểm tra token / Origin.</li>
+            <li>Hành động thay đổi trạng thái (POST/DELETE...).</li>
+            <li>Nạn nhân click link hoặc tải trang chứa payload.</li>
+          </ul>
+        </section>
+        <section class="card">
+          <h2>Số liệu mô phỏng nhanh</h2>
+          <p class="stat">3 bước</p>
+          <p class="stat-label">từ đăng nhập → mất project</p>
+          <p class="stat">0 cảnh báo</p>
+          <p class="stat-label">Nạn nhân nhìn thấy</p>
+        </section>
+      </div>
+    </section>
+
+    <section id="victim-tab" class="tab-content">
+      <div class="grid">
+        <section class="card">
+          <h2>B1 · Đăng nhập (giữ cookie)</h2>
+          <p>Server tạo cookie session cho Alice. Đây là điều kiện để CSRF có thể xảy ra.</p>
+          <div class="actions">
+            <button id="login-btn">Đăng nhập ngay</button>
+            <a class="button secondary" href="/login" target="_blank">Trang đăng nhập mới</a>
+            <a class="button" href="/dashboard" target="_blank">Mở dashboard</a>
+          </div>
+          <div class="status" id="login-status">Chưa gửi yêu cầu đăng nhập.</div>
+        </section>
+
+        <section class="card">
+          <h2>B2 · Trạng thái tài khoản hợp lệ</h2>
+          <p>
+            Alice kiểm tra dashboard ngân hàng của mình. Mọi thông tin được trả về từ backend
+            bằng cookie hợp lệ.
+          </p>
+          <div class="status" id="account-state">
+            Chưa tải dữ liệu. Nhấn “Làm mới trạng thái” sau khi đăng nhập.
+          </div>
+          <div class="actions">
+            <button id="refresh-btn">Làm mới trạng thái</button>
+            <button id="legit-transfer-btn" class="secondary">
+              Chuyển 500 USD (Alice tự bấm)
+            </button>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>B2.1 · Trang hợp lệ /project</h2>
+          <p>
+            Đây là form thật sự trên server. Bạn có thể mở tab riêng hoặc xem response ngay
+            tại đây để thấy backend chỉ kiểm tra cookie.
+          </p>
+          <div class="actions">
+            <a class="button" href="/project" target="_blank">Mở trang /project</a>
+            <button id="preview-btn" class="secondary">Xem trước response</button>
+          </div>
+          <div class="status" id="project-status">
+            Chưa gửi request tới /project.
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section id="attacker-tab" class="tab-content">
+      <div class="grid">
+        <section class="card">
+          <h2>B3 · Trang tấn công</h2>
+          <p>
+            Khi session còn hiệu lực, Alice truy cập trang attacker. Payload sẽ thay cô ấy
+            gửi yêu cầu chuyển tiền sang tài khoản của Bob.
+          </p>
+          <div class="actions">
+            <a class="button danger" href="/attacker.html" target="_blank">Mở attacker thực tế</a>
+            <button id="simulate-btn" class="danger secondary">Trigger payload (fetch)</button>
+          </div>
+          <div class="status" id="attack-status">
+            Chưa thử tấn công. Hãy mở console server để quan sát giao dịch bất thường.
+          </div>
+          <p class="highlight">
+            Trình duyệt tự gửi cookie → backend tin rằng Alice thật sự bấm "Chuyển tiền".
+            Hãy quay lại tab Victim và nhấn “Làm mới trạng thái” để thấy số dư giảm.
+          </p>
+        </section>
+
+        <section class="card">
+          <h2>Cách hacker che giấu payload</h2>
+          <p>
+            Payload có thể đặt kích thước 0x0, đổi màu trùng nền hoặc ẩn dưới thẻ redirect. Người
+            dùng không có cảnh báo trực quan.
+          </p>
+          <div class="timeline">
+            <div class="timeline-step">
+              <strong>HTML</strong> &lt;img&gt;, &lt;iframe&gt;, &lt;link&gt;... tự request khi load trang.
+            </div>
+            <div class="timeline-step">
+              <strong>Redirect</strong> máy chủ attacker chuyển tiếp tới URL độc hại của app.
+            </div>
+            <div class="timeline-step">
+              <strong>JavaScript</strong> auto-submit form hoặc fetch POST để giả thao tác người dùng.
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Payload mẫu</h2>
+          <pre class="code">
+<!-- attacker.html -->
+&lt;form id="csrfTransfer" method="POST" action="/api/transfer"&gt;
+  &lt;input type="hidden" name="amount" value="2000" /&gt;
+  &lt;input type="hidden" name="target" value="ACC-BOB-1337" /&gt;
+  &lt;input type="hidden" name="note" value="Payload độc hại" /&gt;
+&lt;/form&gt;
+&lt;script&gt;
+  document.getElementById('csrfTransfer').submit();
+&lt;/script&gt;
+          </pre>
+        </section>
+      </div>
+    </section>
+
+    <footer>CSRF Demo &copy; 2025 · Kết hợp với phần trình bày lý thuyết của bạn</footer>
+
+    <script>
+      const tabButtons = document.querySelectorAll('.tab-button');
+      const tabContents = document.querySelectorAll('.tab-content');
+
+      tabButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          tabButtons.forEach((b) => b.classList.remove('active'));
+          tabContents.forEach((section) => section.classList.remove('active'));
+
+          btn.classList.add('active');
+          document.getElementById(btn.dataset.tab)?.classList.add('active');
+        });
+      });
+
+      const loginBtn = document.getElementById('login-btn');
+      const previewBtn = document.getElementById('preview-btn');
+      const simulateBtn = document.getElementById('simulate-btn');
+      const refreshBtn = document.getElementById('refresh-btn');
+      const legitBtn = document.getElementById('legit-transfer-btn');
+
+      const loginStatus = document.getElementById('login-status');
+      const projectStatus = document.getElementById('project-status');
+      const attackStatus = document.getElementById('attack-status');
+      const accountState = document.getElementById('account-state');
+
+      const renderProfile = (data) => {
+        if (!data || !data.owner) {
+          accountState.textContent = 'Chưa đăng nhập hoặc không lấy được dữ liệu.';
+          return;
+        }
+        accountState.innerHTML = `
+          <strong>Chủ tài khoản:</strong> ${data.owner}<br />
+          <strong>Số dư:</strong> ${new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: data.currency || 'USD',
+            minimumFractionDigits: 0,
+          }).format(data.balance)}<br />
+          <strong>Giao dịch gần nhất:</strong> ${data.lastAction}<br />
+          <strong>Cập nhật lúc:</strong> ${
+            data.lastUpdated ? new Date(data.lastUpdated).toLocaleString('vi-VN') : 'Chưa có'
+          }
+        `;
+      };
+
+      const fetchProfile = async (message = 'Đang tải dữ liệu tài khoản...') => {
+        if (accountState) accountState.textContent = message;
+        try {
+          const res = await fetch('/api/profile');
+          if (!res.ok) {
+            const text = await res.text();
+            throw new Error(text || 'Request thất bại');
+          }
+          const data = await res.json();
+          renderProfile(data);
+        } catch (err) {
+          accountState.textContent = 'Không thể lấy dữ liệu: ' + err.message;
+        }
+      };
+
+      loginBtn?.addEventListener('click', async () => {
+        loginStatus.textContent = 'Đang gửi request đăng nhập...';
+        try {
+          const res = await fetch('/api/login', { method: 'POST' });
+          if (!res.ok) throw new Error('Không thể đăng nhập');
+          const data = await res.json();
+          loginStatus.textContent = data.message + ' (Bạn có thể mở dashboard)';
+        } catch (err) {
+          loginStatus.textContent = 'Không thể đăng nhập: ' + err.message;
+        }
+      });
+
+      previewBtn?.addEventListener('click', async () => {
+        projectStatus.textContent = 'Đang tải /project...';
+        try {
+          const res = await fetch('/project');
+          projectStatus.innerHTML = await res.text();
+        } catch (err) {
+          projectStatus.textContent = 'Không thể tải /project: ' + err.message;
+        }
+      });
+
+      refreshBtn?.addEventListener('click', () => fetchProfile());
+
+      legitBtn?.addEventListener('click', async () => {
+        accountState.textContent = 'Đang gửi giao dịch hợp lệ...';
+        try {
+          const res = await fetch('/api/transfer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              amount: 500,
+              target: 'ACC-SAVINGS-ALICE',
+              note: 'Alice tự bấm nút hợp lệ trên dashboard',
+            }),
+          });
+          const data = await res.json();
+          accountState.textContent = data.message;
+          renderProfile(data.state);
+        } catch (err) {
+          accountState.textContent = 'Giao dịch thất bại: ' + err.message;
+        }
+      });
+
+      simulateBtn?.addEventListener('click', async () => {
+        attackStatus.textContent = 'Đang gửi payload POST giả dạng người dùng...';
+        try {
+          const res = await fetch('/api/transfer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              amount: 2000,
+              target: 'ACC-BOB-1337',
+              note: 'Payload giả dạng do attacker tạo',
+            }),
+          });
+          const data = await res.json();
+          attackStatus.textContent = data.message + ' → ' + data.state.lastAction;
+          fetchProfile('Cập nhật trạng thái sau tấn công...');
+        } catch (err) {
+          attackStatus.textContent = 'Payload lỗi: ' + err.message;
+        }
+      });
+
+      // Auto fetch profile nếu người dùng đã đăng nhập
+      window.addEventListener('load', () => {
+        fetchProfile('Đang kiểm tra trạng thái tài khoản...');
+      });
+    </script>
+  </body>
+</html>
+
