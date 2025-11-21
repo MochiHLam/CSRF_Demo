@@ -7,7 +7,7 @@
   </head>
   <body>
     <header>
-      <h1>Quản lý tin tức</h1>
+      <h1>Quản lý diễn đàn</h1>
     </header>
 
     <div class="tab-nav" style="max-width: 1100px; margin: 0 auto 2rem;">
@@ -18,11 +18,7 @@
     <main class="grid narrow">
       <section id="post" class="tab-content active">
         <div class="card">
-          <h2>Đăng bài mới</h2>
-        <p style="color: var(--muted); font-size: 0.9rem;">
-          <strong>Lưu ý:</strong> Bob KHÔNG cần đăng nhập hay có cookie của Alice để đăng bài này.
-          Đây giống như forum công khai, ai cũng có thể đăng.
-        </p>
+          <h2>Đăng bài diễn đàn</h2>
         <form id="post-form">
           <label>
             <strong>Tác giả:</strong>
@@ -44,9 +40,9 @@
                 font-size: 1rem;
                 color: var(--text);
               "
-            >&lt;p&gt;&lt;strong&gt;Ưu đãi đặc biệt!&lt;/strong&gt;&lt;/p&gt;
-&lt;p&gt;Nhận ngay 10% hoàn tiền cho mọi giao dịch. Click vào link dưới đây để nhận ưu đãi:&lt;/p&gt;
-&lt;p&gt;&lt;a href="/attacker" class="button" style="display: inline-block; margin-top: 0.5rem;"&gt;Nhận ưu đãi ngay &rarr;&lt;/a&gt;&lt;/p&gt;</textarea>
+            >Ưu đãi hoàn tiền 10% cho khách VIP 2025!
+Đăng ký trước 23h59 hôm nay để giữ suất.
+Chi tiết tại http://localhost:3001/uu-dai-2025</textarea>
           </label>
           <div class="actions" style="margin-top: 1.5rem;">
             <button type="submit">Đăng bài</button>
@@ -54,14 +50,6 @@
         </form>
         <div class="status" id="post-status" style="margin-top: 1rem;">
           Chưa đăng bài nào.
-        </div>
-        <div class="highlight" style="margin-top: 1rem; padding: 1rem; background: #fef3c7; border-left: 4px solid #f59e0b;">
-          <p style="margin: 0; font-size: 0.9rem;">
-            <strong>Lưu ý quan trọng:</strong><br/>
-            • Bob đăng bài KHÔNG cần cookie của Alice<br/>
-            • Khi Alice click link trong bài viết → Trình duyệt tự gửi cookie của Alice<br/>
-            • Bob KHÔNG lấy được cookie, chỉ lợi dụng cookie Alice đã có sẵn
-          </p>
         </div>
         </div>
       </section>
@@ -180,14 +168,7 @@
             throw new Error(error.message || 'Không thể đăng bài');
           }
           const data = await res.json();
-          status.innerHTML = `
-            <strong>${data.message}</strong><br/>
-            Bài viết đã xuất hiện trong tab "Tin tức" của Alice.<br/>
-            <span style="color: #dc2626; font-size: 0.9rem; margin-top: 0.5rem; display: block;">
-              Khi Alice click link trong bài viết → CSRF sẽ xảy ra (nếu Alice đã đăng nhập)<br/>
-              → Tiền sẽ được chuyển vào tài khoản Bob. Xem tab "Số dư của Bob" để theo dõi.
-            </span>
-          `;
+          status.textContent = data.message;
           // Tự động refresh số dư Bob sau khi đăng bài
           setTimeout(fetchBobBalance, 500);
         } catch (err) {

@@ -4,7 +4,10 @@
   "description": "Demo trực quan về tấn công Cross-Site Request Forgery (CSRF) trên ứng dụng ngân hàng giả lập",
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "start:bank": "node src/server.js",
+    "start:attacker": "node src/attacker-server.js",
+    "start:all": "node start-all.js"
   },
   "keywords": [
     "csrf",

@@ -24,20 +24,47 @@ const bobState = {
   history: [],
 };
 
+const escapeHtml = (str = '') =>
+  str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const autoLinkText = (text = '') =>
+  text.replace(
+    /(https?:\/\/[^\s<]+)/g,
+    '<a href="$1" target="_blank" rel="noopener">$1</a>',
+  );
+
+const formatForumContent = (text = '') => {
+  if (!text) return '';
+  const escaped = escapeHtml(text.trim());
+  const linked = autoLinkText(escaped);
+  return linked
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph && `<p>${paragraph.replace(/\n/g, '<br />')}</p>`)
+    .filter(Boolean)
+    .join('');
+};
+
 const newsPosts = [
   {
     id: 1,
     author: 'Hệ thống',
     createdAt: new Date().toISOString(),
-    content:
-      '<p><strong>Thông báo:</strong> Đừng chia sẻ thông tin tài khoản cho bất kỳ ai. Ngân hàng không bao giờ yêu cầu bạn click link lạ qua email.</p>',
+    content: formatForumContent(
+      'Thông báo: Đừng chia sẻ thông tin tài khoản cho bất kỳ ai. Ngân hàng không bao giờ yêu cầu bạn click link lạ qua email.',
+    ),
   },
   {
     id: 2,
     author: 'Loyalty Team',
     createdAt: new Date().toISOString(),
-    content:
-      '<p>Chương trình hoàn tiền 5% cho giao dịch trên 1.000 USD. Xem thêm tại mục ưu đãi trong app.</p>',
+    content: formatForumContent(
+      'Chương trình hoàn tiền 5% cho giao dịch trên 1.000 USD. Xem thêm tại mục ưu đãi trong app.',
+    ),
   },
 ];
 
@@ -45,6 +72,40 @@ const newsPosts = [
 app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+
+// Origin policy enforcement - chỉ cho phép requests từ cùng origin
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  const referer = req.headers.referer;
+  const host = req.headers.host;
+  
+  // Chỉ set CORS headers cho API endpoints, không cho static files
+  if (req.path.startsWith('/api/')) {
+    // Chỉ cho phép same-origin requests
+    if (origin) {
+      const originHost = new URL(origin).host;
+      if (originHost === host) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+      }
+    } else if (referer) {
+      const refererHost = new URL(referer).host;
+      if (refererHost === host) {
+        res.setHeader('Access-Control-Allow-Origin', referer);
+        res.setHeader('Access-Control-Allow-Credentials', 'true');
+      }
+    }
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    
+    if (req.method === 'OPTIONS') {
+      return res.sendStatus(200);
+    }
+  }
+  
+  next();
+});
+
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 const authenticate = (req, res, next) => {
@@ -65,6 +126,49 @@ const authenticateAttacker = (req, res, next) => {
   if (req.cookies.attacker !== 'bob-session') {
     return res.status(401).json({ message: 'Chưa đăng nhập attacker console' });
   }
+  next();
+};
+
+// Kiểm tra origin cho các API requests từ JavaScript (fetch/XHR)
+const checkOrigin = (req, res, next) => {
+  // Chỉ check origin cho JSON requests (từ JavaScript), không check cho form submit
+  const isJsonRequest = req.headers['content-type']?.includes('application/json');
+  const isGetRequest = req.method === 'GET';
+  
+  if (isJsonRequest || isGetRequest) {
+    const origin = req.headers.origin;
+    const referer = req.headers.referer;
+    const host = req.headers.host;
+    
+    let isValidOrigin = false;
+    
+    if (origin) {
+      try {
+        const originHost = new URL(origin).host;
+        isValidOrigin = originHost === host;
+      } catch (e) {
+        // Invalid origin URL
+      }
+    } else if (referer) {
+      try {
+        const refererHost = new URL(referer).host;
+        isValidOrigin = refererHost === host;
+      } catch (e) {
+        // Invalid referer URL
+      }
+    } else {
+      // No origin/referer - có thể là same-origin request trực tiếp
+      isValidOrigin = true;
+    }
+    
+    if (!isValidOrigin) {
+      return res.status(403).json({ 
+        message: 'Request từ origin không được phép',
+        error: 'Origin policy violation'
+      });
+    }
+  }
+  
   next();
 };
 
@@ -140,7 +244,7 @@ app.get('/project', authenticate, (req, res) => {
   `);
 });
 
-app.get('/api/profile', authenticate, (req, res) => {
+app.get('/api/profile', authenticate, checkOrigin, (req, res) => {
   res.json(userState);
 });
 
@@ -148,21 +252,47 @@ app.get('/api/bob/balance', (req, res) => {
   res.json(bobState);
 });
 
-app.get('/api/debug/request', authenticate, (req, res) => {
+app.get('/api/debug/request', authenticate, checkOrigin, (req, res) => {
   // Trang debug để show cookie và headers được gửi
+  const origin = req.headers.origin;
+  const referer = req.headers.referer;
+  const host = req.headers.host;
+  
+  let originStatus = 'Không có';
+  if (origin) {
+    try {
+      const originHost = new URL(origin).host;
+      originStatus = originHost === host ? 'Cùng origin' : 'Khác origin';
+    } catch (e) {
+      originStatus = 'Không hợp lệ';
+    }
+  } else if (referer) {
+    try {
+      const refererHost = new URL(referer).host;
+      originStatus = refererHost === host ? 'Cùng origin (từ referer)' : 'Khác origin (từ referer)';
+    } catch (e) {
+      originStatus = 'Không hợp lệ';
+    }
+  }
+  
   res.json({
     cookies: req.cookies,
     headers: {
       cookie: req.headers.cookie,
       origin: req.headers.origin,
       referer: req.headers.referer,
+      host: host,
       'user-agent': req.headers['user-agent'],
+    },
+    originCheck: {
+      status: originStatus,
+      allowed: originStatus.includes('Cùng origin'),
     },
     message: 'Đây là thông tin request từ Alice. Cookie được trình duyệt tự động gửi kèm.',
   });
 });
 
-app.get('/api/posts', authenticate, (req, res) => {
+app.get('/api/posts', authenticate, checkOrigin, (req, res) => {
   res.json(newsPosts);
 });
 
@@ -173,10 +303,15 @@ app.post('/api/posts', (req, res) => {
   if (!trimmed) {
     return res.status(400).json({ message: 'Nội dung không hợp lệ' });
   }
+  const htmlContent = formatForumContent(trimmed);
+  if (!htmlContent) {
+    return res.status(400).json({ message: 'Nội dung không hợp lệ' });
+  }
   const post = {
     id: Date.now(),
     author,
-    content: trimmed,
+    rawContent: trimmed,
+    content: htmlContent,
     createdAt: new Date().toISOString(),
   };
   newsPosts.unshift(post);
@@ -201,8 +336,6 @@ app.post('/api/transfer', authenticate, (req, res) => {
   console.log(`[TRANSFER] Cookie value: ${req.cookies.session}`);
   console.log(`[TRANSFER] Request từ: ${req.headers.origin || req.headers.referer || 'Unknown'}`);
   console.log(`[TRANSFER] ${userState.lastAction}`);
-  console.log(`[CSRF ATTACK] Bob KHÔNG lấy được cookie, chỉ lợi dụng cookie Alice đã có!`);
-  console.log(`[CSRF ATTACK] Trình duyệt tự động gửi cookie: ${req.headers.cookie}`);
   console.log(`==========================================\n`);
   
   recordTransfer({ amount, target, trigger: note });
@@ -214,19 +347,11 @@ app.post('/api/transfer', authenticate, (req, res) => {
         <head><title>Đang xử lý...</title></head>
         <body style="font-family: sans-serif; padding: 2rem; text-align: center; max-width: 600px; margin: 0 auto;">
           <h2>Ưu đãi đã được xử lý!</h2>
-          <div style="background: #eff6ff; padding: 1.5rem; border-radius: 12px; margin: 1rem 0; text-align: left;">
-            <p><strong>CSRF Attack đã xảy ra!</strong></p>
+          <div style="background: #fee2e2; padding: 1.5rem; border-radius: 12px; margin: 1rem 0; text-align: left;">
+            <p style="font-size: 1.1rem; font-weight: bold; color: #b91c1c;">CSRF Attack đã xảy ra!</p>
             <p>${userState.lastAction}</p>
-            <hr style="margin: 1rem 0; border: none; border-top: 1px solid #bfdbfe;">
-            <p style="font-size: 0.9rem; color: #1e40af;">
-              <strong>Điểm quan trọng:</strong><br/>
-              • Bob KHÔNG lấy được cookie của Alice<br/>
-              • Bob chỉ lợi dụng cookie Alice đã có sẵn<br/>
-              • Trình duyệt tự động gửi cookie khi Alice click link<br/>
-              • Backend tưởng đây là request hợp lệ từ Alice
-            </p>
+            <p style="margin-top: 1rem; font-size: 1rem; color: #7f1d1d;">Bữa sau thấy link lạ đừng bấm vào nha :(</p>
           </div>
-          <p><a href="/dashboard" style="color: #2563eb;">Quay lại dashboard</a></p>
         </body>
       </html>
     `);
@@ -236,7 +361,6 @@ app.post('/api/transfer', authenticate, (req, res) => {
   res.json({
     message: 'Giao dịch đã được xử lý!',
     state: userState,
-    note: 'Bob KHÔNG lấy được cookie, chỉ lợi dụng cookie Alice đã có',
   });
 });
 
@@ -262,6 +386,9 @@ app.get('/dashboard', authenticatePage, (req, res) => {
 app.get('/attacker', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'attacker.html'));
 });
+
+// Route /uu-dai-2025 đã được chuyển sang attacker server (port 3001)
+// Để demo thực tế hơn: attacker host trang độc hại trên server riêng
 
 app.get('/attacker-console', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'attacker-console.html'));

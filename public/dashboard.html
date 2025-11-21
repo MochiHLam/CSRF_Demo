@@ -2,13 +2,13 @@
 <html lang="vi">
   <head>
     <meta charset="UTF-8" />
-    <title>Ngân hàng Alice | Dashboard</title>
+    <title>Ngân hàng | Dashboard</title>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <header>
       <div style="display: flex; justify-content: space-between; align-items: center; max-width: 1100px; margin: 0 auto 2rem;">
-        <h1>Ngân hàng số Alice</h1>
+        <h1>Ngân hàng</h1>
         <button id="logout-btn" class="secondary" style="margin-left: auto;">Đăng xuất</button>
       </div>
     </header>
@@ -16,7 +16,7 @@
     <div class="tab-nav" style="max-width: 1100px;">
       <button class="tab-button active" data-tab="account">Tài khoản</button>
       <button class="tab-button" data-tab="transfer">Chuyển tiền</button>
-      <button class="tab-button" data-tab="news">Tin tức</button>
+      <button class="tab-button" data-tab="news">Diễn đàn</button>
     </div>
 
     <section id="account" class="tab-content active">
@@ -78,15 +78,15 @@
     <section id="news" class="tab-content">
       <div class="grid">
         <section class="card" style="grid-column: 1 / -1;">
-          <h2>Tin tức & Thông báo</h2>
+          <h2>Diễn đàn</h2>
           <div id="news-feed" class="feed">
-            <p>Đang tải tin tức...</p>
+            <p>Đang tải bài viết...</p>
           </div>
         </section>
       </div>
     </section>
 
-    <footer style="margin-top: 3rem;">© 2025 Ngân hàng số Alice</footer>
+    <footer style="margin-top: 3rem;">© 2025 Ngân hàng</footer>
 
     <script>
       const tabButtons = document.querySelectorAll('.tab-button');
@@ -198,7 +198,7 @@
       const renderNews = (posts = []) => {
         if (!newsFeed) return;
         if (!posts.length) {
-          newsFeed.innerHTML = '<p>Chưa có tin tức nào.</p>';
+          newsFeed.innerHTML = '<p>Chưa có bài viết nào.</p>';
           return;
         }
         newsFeed.innerHTML = posts
@@ -218,10 +218,10 @@
 
       const fetchNews = async () => {
         if (!newsFeed) return;
-        newsFeed.innerHTML = '<p>Đang tải tin tức...</p>';
+        newsFeed.innerHTML = '<p>Đang tải bài viết...</p>';
         try {
           const res = await fetch('/api/posts');
-          if (!res.ok) throw new Error('Không thể tải tin tức');
+          if (!res.ok) throw new Error('Không thể tải bài viết');
           const posts = await res.json();
           renderNews(posts);
         } catch (err) {
@@ -233,7 +233,7 @@
 
       fetchProfile();
       
-      // Tự động load tin tức khi mở tab news
+      // Tự động load diễn đàn khi mở tab news
       const newsTab = document.querySelector('[data-tab="news"]');
       if (newsTab) {
         newsTab.addEventListener('click', () => {
