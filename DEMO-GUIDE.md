@@ -60,8 +60,8 @@ npm run start:attacker
 2. Refresh để thấy bài viết mới của Bob
 3. Mở DevTools → Tab **Network** (để theo dõi request)
 4. Click vào link **"Chi tiết tại http://localhost:3001/uu-dai-2025"**
-5. Trang từ **attacker server** (port 3001) sẽ load
-6. Form tự động submit sau 2 giây
+5. Link sẽ mở **tab mới** với trang từ **attacker server** (port 3001)
+6. Trong trang đó có thẻ `<img>` ẩn tự động load URL transfer
 
 **Quan sát DevTools Network:**
 - Tìm request `transfer` → Click vào
@@ -70,9 +70,9 @@ npm run start:attacker
 - **Điểm quan trọng:** Cookie được trình duyệt tự động gửi!
 
 **Giải thích:**
-- Alice click link → Trình duyệt load trang từ attacker server (cross-origin)
-- Trang chứa form ẩn submit đến bank server
-- Trình duyệt tự động gửi cookie của bank server (vì cookie thuộc về domain đó)
+- Alice click link → Mở tab mới với trang từ attacker server (cross-origin)
+- Trang chứa thẻ `<img>` ẩn với src trỏ đến transfer endpoint
+- Trình duyệt tự động gửi cookie của bank server khi load image (vì cookie thuộc về domain đó)
 - Bob không cần biết giá trị cookie
 
 ### Bước 4: Hậu quả - CSRF thành công
@@ -101,7 +101,7 @@ npm run start:attacker
 
 ### 1. SOP không ngăn được CSRF
 
-- **Form submit cross-origin** từ `localhost:3001` → `localhost:3000` **ĐƯỢC PHÉP**
+- **Thẻ img cross-origin** từ `localhost:3001` → `localhost:3000` **ĐƯỢC PHÉP**
 - SOP chỉ ngăn JavaScript đọc response, không ngăn gửi request
 - Trình duyệt tự động gửi cookie của `localhost:3000` (vì cookie thuộc về domain đó)
 
@@ -109,19 +109,19 @@ npm run start:attacker
 
 - Bob không biết giá trị cookie
 - Bob chỉ lợi dụng cookie Alice đã có sẵn trong trình duyệt
-- Trình duyệt tự động gửi cookie khi form submit
+- Trình duyệt tự động gửi cookie khi load image
 
 ### 3. Cross-Origin Attack
 
 - Server ngân hàng: `localhost:3000`
 - Server attacker: `localhost:3001` (CROSS-ORIGIN)
-- Form submit từ attacker server → bank server vẫn hoạt động
+- Thẻ img từ attacker server → bank server vẫn hoạt động
 
 ### 4. CORS không ngăn được CSRF
 
 - CORS chỉ áp dụng cho JavaScript requests (fetch/XHR)
-- CSRF tấn công bằng form submit
-- Form submit không cần CORS headers → Vẫn hoạt động cross-origin
+- CSRF tấn công bằng thẻ img (GET request)
+- Thẻ img không cần CORS headers → Vẫn hoạt động cross-origin
 
 ---
 

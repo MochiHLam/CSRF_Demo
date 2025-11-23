@@ -26,8 +26,9 @@ Demo trực quan về tấn công **Cross-Site Request Forgery (CSRF)** trên m�
 
 1. **Alice** đăng nhập vào hệ thống ngân hàng → Cookie `session=alice-session` được tạo
 2. **Bob** đăng bài viết độc hại lên mục "Diễn đàn" với link giả mạo
-3. **Alice** click vào link → Trình duyệt tự động gửi request chuyển tiền kèm cookie
-4. **Backend** nhận cookie hợp lệ → Thực thi chuyển tiền → Alice mất $2,000, Bob nhận được
+3. **Alice** click vào link → Mở tab mới với trang độc hại chứa thẻ `<img>` ẩn
+4. Trình duyệt tự động load image → Gửi GET request chuyển tiền kèm cookie
+5. **Backend** nhận cookie hợp lệ → Thực thi chuyển tiền → Alice mất $2,000, Bob nhận được
 
 ## Cấu trúc Project
 
